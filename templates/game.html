@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UnoMath - Partie</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka+One:wght@400&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Fredoka One', cursive; background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%); }
+    .card { transition: all 0.3s; }
+    .card:hover { transform: translateY(-10px) scale(1.05); box-shadow: 0 20px 40px rgba(0,0,0,0.3); }
+    .card.playable { cursor: pointer; }
+    .card.playable:hover { border: 3px solid #00ff00; }
+    .glow { box-shadow: 0 0 20px #00ff00; }
+    .pulse { animation: pulse 1.5s infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+    .math-popup { animation: pop 0.4s ease-out; }
+    @keyframes pop { 0% { transform: scale(0.5); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .uno-btn { animation: uno 1s infinite; }
+    @keyframes uno { 0%, 100% { background: #ff4500; } 50% { background: #ff8c00; } }
+  </style>
+</head>
+<body class="min-h-screen text-white">
+
+  <!-- === HEADER === -->
+  <header class="bg-black bg-opacity-50 p-4 text-center">
+    <h1 class="text-4xl font-bold">UnoMath</h1>
+    <p class="text-sm">Partie : <span id="game-id" class="font-mono"></span> | Tour : <span id="current-player"></span></p>
+  </header>
+
+  <div class="container mx-auto p-4 max-w-7xl">
+
+    <!-- === JOUEURS === -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6" id="players-container">
+      <!-- Rempli dynamiquement -->
+    </div>
+
+    <!-- === ZONE CENTRALE === -->
+    <div class="bg-white bg-opacity-10 backdrop-blur rounded-3xl p-8 shadow-2xl">
+
+      <!-- === PIOCHE & DÉFAUSSE === -->
+      <div class="flex justify-center items-center gap-8 mb-8">
+        <div id="deck" class="card cursor-pointer">
+          <img src="/static/images/back.png" alt="Pioche" class="w-32 h-48 rounded-xl shadow-lg">
+          <p class="text-center mt-2 text-xl font-bold" id="deck-count">??</p>
+        </div>
+
+        <div id="discard-pile" class="relative">
+          <img id="top-card" src="" alt="Défausse" class="w-40 h-56 rounded-xl shadow-2xl card">
+          <div id="last-played" class="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-yellow-500 text-black px-4 py-1 rounded-full text-sm font-bold hidden">
+            +2
+          </div>
+        </div>
+      </div>
+
+      <!-- === DÉFI MATHÉMATIQUE === -->
+      <div id="challenge-popup" class="fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center hidden z-50">
+        <div class="bg-white text-black p-8 rounded-3xl shadow-2xl max-w-md w-full mx-4 math-popup text-center">
+          <h2 class="text-3xl font-bold mb-4 text-indigo-700">Défi Math !</h2>
+          <p id="challenge-question" class="text-2xl mb-6">5 + 3 = ?</p>
+          <input type="number" id="challenge-answer" class="w-full p-4 text-2xl text-center border-4 border-indigo-500 rounded-xl mb-4 focus:outline-none" placeholder="?">
+          <div class="flex gap-2">
+            <button id="submit-challenge" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-xl">Valider</button>
+            <button id="skip-challenge" class="flex-1 bg-red-500 hover:bg-red-600 text-white font-bold py-3 rounded-xl">Passer</button>
+          </div>
+          <p id="challenge-timer" class="text-lg mt-4">Temps : <span class="font-bold">15</span>s</p>
+        </div>
+      </div>
+
+      <!-- === MA MAIN === -->
+      <div class="mt-8">
+        <h3 class="text-2xl font-bold text-center mb-4">Ta Main (<span id="hand-size">0</span> cartes)</h3>
+        <div id="player-hand" class="flex flex-wrap justify-center gap-2"></div>
+      </div>
+
+      <!-- === ACTIONS === -->
+      <div class="flex justify-center gap-4 mt-6">
+        <button id="draw-card" class="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl shadow-lg disabled:opacity-50">
+          Piocher
+        </button>
+        <button id="say-uno" class="px-6 py-3 bg-orange-600 hover:bg-orange-700 text-white font-bold rounded-xl shadow-lg uno-btn hidden">
+          UNO!
+        </button>
+        <button id="pause-game" class="px-6 py-3 bg-yellow-600 hover:bg-yellow-700 text-white font-bold rounded-xl shadow-lg">
+          Pause
+        </button>
+      </div>
+    </div>
+
+    <!-- === CHAT === -->
+    <div class="mt-8 bg-white bg-opacity-10 backdrop-blur rounded-3xl p-6 shadow-xl">
+      <h3 class="text-xl font-bold mb-3">Discussion</h3>
+      <div id="chat-messages" class="h-32 overflow-y-auto bg-black bg-opacity-20 p-3 rounded-xl mb-3 space-y-1"></div>
+      <div class="flex gap-2">
+        <input type="text" id="chat-input" placeholder="Écris ici..." class="flex-1 p-3 bg-white text-black rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <button id="send-chat" class="px-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl">Envoyer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- === SCRIPT JS === -->
+  <script>
+    const socket = io();
+    const urlParams = new URLSearchParams(window.location.search);
+    const gameId = urlParams.get('game');
+    const playerName = urlParams.get('player') || 'Joueur';
+
+    if (!gameId || !playerName) {
+      alert("Paramètres manquants !");
+      window.location.href = '/';
+    }
+
+    document.getElementById('game-id').textContent = gameId;
+
+    // === REJOINDRE LA PARTIE ===
+    socket.emit('join_game', { game_id: gameId, player_name: playerName });
+
+    // === VARIABLES DE JEU ===
+    let currentPlayer = null;
+    let myHand = [];
+    let challengeTimer = null;
+    let challengeSeconds = 0;
+
+    // === MISE À JOUR DE L'ÉTAT ===
+    socket.on('game_update', (state) => {
+      updatePlayers(state.players);
+      updateDeck(state.deck_size);
+      updateDiscardPile(state.discard_pile);
+      updateCurrentPlayer(state.current_player_idx, state.players);
+      updateHand(state.players.find(p => p.id === playerName)?.hand || [], state.current_player_idx);
+      updateChallenge(state.current_challenge);
+      updateWinner(state.winner);
+      updatePause(state.is_paused);
+    });
+
+    function updatePlayers(players) {
+      const container = document.getElementById('players-container');
+      container.innerHTML = '';
+      players.forEach((p, i) => {
+        const isMe = p.id === playerName;
+        const isCurrent = i === players.indexOf(players.find(pl => pl.id === currentPlayer));
+        const card = document.createElement('div');
+        card.className = `bg-white bg-opacity-20 backdrop-blur p-4 rounded-2xl text-center ${isCurrent ? 'ring-4 ring-green-400 glow' : ''} ${isMe ? 'ring-2 ring-yellow-400' : ''}`;
+        card.innerHTML = `
+          <p class="font-bold text-lg">${p.id}</p>
+          <p class="text-sm">${p.hand_size} cartes</p>
+          ${p.has_said_uno ? '<p class="text-orange-400 font-bold">UNO!</p>' : ''}
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateDeck(size) {
+      document.getElementById('deck-count').textContent = size;
+      document.getElementById('deck').onclick = () => {
+        if (isMyTurn()) socket.emit('play_card', { game_id: gameId, card_idx: null });
+      };
+    }
+
+    function updateDiscardPile(pile) {
+      if (pile.length === 0) return;
+      const top = pile[pile.length - 1];
+      const img = document.getElementById('top-card');
+      img.src = `/static/images/${top.color}_${top.type}.png`;
+      img.alt = `${top.color} ${top.type}`;
+    }
+
+    function updateCurrentPlayer(idx, players) {
+      currentPlayer = players[idx]?.id || '';
+      document.getElementById('current-player').textContent = currentPlayer;
+    }
+
+    function updateHand(hand, currentIdx) {
+      myHand = hand;
+      const container = document.getElementById('player-hand');
+      const myIdx = players.findIndex(p => p.id === playerName);
+      const isTurn = myIdx === currentIdx;
+
+      container.innerHTML = '';
+      document.getElementById('hand-size').textContent = hand.length;
+
+      hand.forEach((card, i) => {
+        const div = document.createElement('div');
+        div.className = `card ${isTurn ? 'playable' : ''}`;
+        const img = document.createElement('img');
+        img.src = `/static/images/${card.color}_${card.type}.png`;
+        img.alt = `${card.color} ${card.type}`;
+        img.className = 'w-24 h-36 rounded-xl shadow-lg';
+        if (isTurn) {
+          img.onclick = () => playCard(i, card);
+        }
+        div.appendChild(img);
+        container.appendChild(div);
+      });
+
+      // Bouton UNO
+      const unoBtn = document.getElementById('say-uno');
+      if (hand.length === 1 && isTurn) {
+        unoBtn.classList.remove('hidden');
+        unoBtn.onclick = () => socket.emit('say_uno', { game_id: gameId });
+      } else {
+        unoBtn.classList.add('hidden');
+      }
+    }
+
+    function isMyTurn() {
+      const myIdx = players.findIndex(p => p.id === playerName);
+      const currentIdx = players.findIndex(p => p.id === currentPlayer);
+      return myIdx === currentIdx;
+    }
+
+    function playCard(cardIdx, card) {
+      if (!isMyTurn()) return;
+      const data = { game_id: gameId, card_idx: cardIdx };
+      if (card.color === 'black') {
+        const color = prompt("Choisis une couleur (red, yellow, green, blue):");
+        if (!['red','yellow','green','blue'].includes(color)) return;
+        data.new_color = color;
+      }
+      socket.emit('play_card', data);
+    }
+
+    // === DÉFI MATHÉMATIQUE ===
+    function updateChallenge(challenge) {
+      if (!challenge) {
+        document.getElementById('challenge-popup').classList.add('hidden');
+        if (challengeTimer) clearInterval(challengeTimer);
+        return;
+      }
+
+      document.getElementById('challenge-question').textContent = challenge.question;
+      document.getElementById('challenge-popup').classList.remove('hidden');
+      challengeSeconds = challenge.timeout;
+      document.querySelector('#challenge-timer span').textContent = challengeSeconds;
+
+      if (challengeTimer) clearInterval(challengeTimer);
+      challengeTimer = setInterval(() => {
+        challengeSeconds--;
+        document.querySelector('#challenge-timer span').textContent = challengeSeconds;
+        if (challengeSeconds <= 0) {
+          clearInterval(challengeTimer);
+          socket.emit('challenge_answer', { game_id: gameId, answer: null });
+        }
+      }, 1000);
+
+      document.getElementById('submit-challenge').onclick = () => {
+        const answer = document.getElementById('challenge-answer').value;
+        socket.emit('challenge_answer', { game_id: gameId, answer: parseInt(answer) || null, response_time: challenge.timeout - challengeSeconds });
+      };
+
+      document.getElementById('skip-challenge').onclick = () => {
+        socket.emit('challenge_answer', { game_id: gameId, answer: null });
+      };
+    }
+
+    // === VICTOIRE ===
+    function updateWinner(winner) {
+      if (winner) {
+        alert(`${winner} a gagné !`);
+        setTimeout(() => window.location.href = '/', 3000);
+      }
+    }
+
+    // === PAUSE ===
+    function updatePause(paused) {
+      document.getElementById('pause-game').textContent = paused ? 'Reprendre' : 'Pause';
+      document.getElementById('pause-game').onclick = () => {
+        socket.emit(paused ? 'resume_game' : 'pause_game', { game_id: gameId });
+      };
+    }
+
+    // === CHAT ===
+    document.getElementById('send-chat').onclick = sendChat;
+    document.getElementById('chat-input').addEventListener('keypress', e => {
+      if (e.key === 'Enter') sendChat();
+    });
+
+    function sendChat() {
+      const input = document.getElementById('chat-input');
+      const msg = input.value.trim();
+      if (!msg) return;
+      socket.emit('chat_message', { game_id: gameId, player_name: playerName, message: msg });
+      input.value = '';
+    }
+
+    socket.on('chat_message', (data) => {
+      const div = document.createElement('div');
+      div.className = 'text-sm';
+      div.innerHTML = `<span class="font-bold text-yellow-300">${data.player_name}:</span> <span class="text-white">${data.message}</span>`;
+      document.getElementById('chat-messages').appendChild(div);
+      div.scrollIntoView();
+    });
+
+    // === ERREUR ===
+    socket.on('error', (msg) => {
+      alert("Erreur : " + msg);
+    });
+  </script>
+</body>
+</html>

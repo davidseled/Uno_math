@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>UnoMath - Accueil</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <style>
+    .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+    .card-hover { transition: all 0.3s; }
+    .card-hover:hover { transform: translateY(-8px); box-shadow: 0 20px 40px rgba(0,0,0,0.2); }
+    .math-icon { font-size: 2.5rem; }
+  </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+
+  <!-- === HERO === -->
+  <section class="gradient-bg text-white py-20">
+    <div class="container mx-auto px-4 text-center">
+      <h1 class="text-6xl font-bold mb-4 animate-pulse">UnoMath</h1>
+      <p class="text-xl mb-8">Le jeu de cartes qui allie stratégie et calcul mental !</p>
+      <div class="flex justify-center gap-4 flex-wrap">
+        <button id="create-game" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 rounded-lg card-hover">
+          Créer une Partie
+        </button>
+        <button id="join-game" class="bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 px-8 rounded-lg card-hover">
+          Rejoindre
+        </button>
+        <button id="training-mode" class="bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-8 rounded-lg card-hover">
+          Entraînement
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- === MODAL CRÉER PARTIE === -->
+  <div id="create-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center hidden z-50">
+    <div class="bg-white p-8 rounded-xl shadow-2xl max-w-md w-full mx-4 card-hover">
+      <h2 class="text-2xl font-bold text-center mb-6 text-indigo-700">Nouvelle Partie</h2>
+      <div class="space-y-4">
+        <input type="text" id="player-name" placeholder="Ton nom" class="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none">
+        <select id="num-players" class="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none">
+          <option value="2">2 joueurs</option>
+          <option value="3">3 joueurs</option>
+          <option value="4">4 joueurs</option>
+        </select>
+        <select id="ai-difficulty" class="w-full p-3 border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none">
+          <option value="0">Aucun IA</option>
+          <option value="1">IA Débutant</option>
+          <option value="2">IA Intermédiaire</option>
+          <option value="3">IA Expert</option>
+        </select>
+        <div class="flex gap-2">
+          <button id="start-game" class="flex-1 bg-green-500 hover:bg-green-600 text-white font-bold py-3 rounded-lg">
+            Démarrer
+          </button>
+          <button id="cancel-create" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 rounded-lg">
+            Annuler
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- === MODAL REJOINDRE PARTIE === -->
+  <div id="join-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center hidden z-50">
+    <div class="bg-white p-8 rounded-xl shadow-2xl max-w-md w-full mx-4 card-hover">
+      <h2 class="text-2xl font-bold text-center mb-6 text-indigo-700">Rejoindre une Partie</h2>
+      <input type="text" id="join-player-name" placeholder="Ton nom" class="w-full p-3 border-2 border-gray-300 rounded-lg mb-4 focus:border-indigo-500 focus:outline-none">
+      <input type="text" id="game-id" placeholder="ID de la partie" class="w-full p-3 border-2 border-gray-300 rounded-lg mb-4 focus:border-indigo-500 focus:outline-none">
+      <div class="flex gap-2">
+        <button id="join-btn" class="flex-1 bg-blue-500 hover:bg-blue-600 text-white font-bold py-3 rounded-lg">
+          Rejoindre
+        </button>
+        <button id="cancel-join" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 rounded-lg">
+          Annuler
+        </button>
+      </div>
+      <div id="active-games" class="mt-6 text-sm text-gray-600"></div>
+    </div>
+  </div>
+
+  <!-- === MODE ENTRAÎNEMENT === -->
+  <div id="training-modal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center hidden z-50">
+    <div class="bg-white p-8 rounded-xl shadow-2xl max-w-lg w-full mx-4 card-hover">
+      <h2 class="text-2xl font-bold text-center mb-6 text-purple-700">Entraînement Math</h2>
+      <input type="text" id="training-name" placeholder="Ton nom" class="w-full p-3 border-2 border-gray-300 rounded-lg mb-4 focus:border-purple-500 focus:outline-none">
+      <div class="text-center mb-6">
+        <p class="text-lg">Améliore tes calculs avec 10 défis progressifs !</p>
+      </div>
+      <div class="flex gap-2">
+        <button id="start-training" class="flex-1 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 rounded-lg">
+          Commencer
+        </button>
+        <button id="cancel-training" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white font-bold py-3 rounded-lg">
+          Annuler
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- === FONCTIONNALITÉS === -->
+  <section class="py-16 bg-white">
+    <div class="container mx-auto px-4">
+      <h2 class="text-4xl font-bold text-center mb-12 text-gray-800">Fonctionnalités</h2>
+      <div class="grid md:grid-cols-3 gap-8">
+        <div class="text-center p-6 bg-gradient-to-br from-red-50 to-red-100 rounded-xl card-hover">
+          <div class="text-5xl mb-4">Cartes Classiques</div>
+          <p class="text-gray-700">+2, Skip, Reverse, Joker...</p>
+        </div>
+        <div class="text-center p-6 bg-gradient-to-br from-green-50 to-green-100 rounded-xl card-hover">
+          <div class="text-5xl mb-4">Défi Math</div>
+          <p class="text-gray-700">Résous 5 + 3 = ? pour gagner un Joker !</p>
+        </div>
+        <div class="text-center p-6 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl card-hover">
+          <div class="text-5xl mb-4">IA Intelligente</div>
+          <p class="text-gray-700">3 niveaux : aléatoire, agressif, expert</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- === STATISTIQUES === -->
+  <section class="py-16 bg-gray-50">
+    <div class="container mx-auto px-4 text-center">
+      <h2 class="text-4xl font-bold mb-8 text-gray-800">Tes Statistiques</h2>
+      <div id="stats-display" class="bg-white p-8 rounded-xl shadow-lg max-w-md mx-auto">
+        <p class="text-gray-600">Connecte-toi pour voir tes progrès !</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- === SCRIPT JS === -->
+  <script>
+    const socket = io();
+    let playerName = localStorage.getItem('unomath_name') || '';
+
+    // === ÉLÉMENTS DOM ===
+    const createBtn = document.getElementById('create-game');
+    const joinBtn = document.getElementById('join-game');
+    const trainingBtn = document.getElementById('training-mode');
+    const createModal = document.getElementById('create-modal');
+    const joinModal = document.getElementById('join-modal');
+    const trainingModal = document.getElementById('training-modal');
+
+    // === OUVRIR MODALS ===
+    createBtn.onclick = () => {
+      document.getElementById('player-name').value = playerName;
+      createModal.classList.remove('hidden');
+    };
+    joinBtn.onclick = () => {
+      document.getElementById('join-player-name').value = playerName;
+      joinModal.classList.remove('hidden');
+      loadActiveGames();
+    };
+    trainingBtn.onclick = () => {
+      document.getElementById('training-name').value = playerName;
+      trainingModal.classList.remove('hidden');
+    };
+
+    // === FERMER MODALS ===
+    document.querySelectorAll('[id^="cancel-"]').forEach(btn => {
+      btn.onclick = () => {
+        createModal.classList.add('hidden');
+        joinModal.classList.add('hidden');
+        trainingModal.classList.add('hidden');
+      };
+    });
+
+    // === CRÉER PARTIE ===
+    document.getElementById('start-game').onclick = () => {
+      const name = document.getElementById('player-name').value.trim();
+      const players = parseInt(document.getElementById('num-players').value);
+      const ai = parseInt(document.getElementById('ai-difficulty').value);
+      if (!name) return alert("Entre ton nom !");
+
+      playerName = name;
+      localStorage.setItem('unomath_name', name);
+
+      socket.emit('create_game', {
+        player_name: name,
+        num_players: players,
+        ai_difficulty: ai
+      });
+    };
+
+    // === REJOINDRE PARTIE ===
+    document.getElementById('join-btn').onclick = () => {
+      const name = document.getElementById('join-player-name').value.trim();
+      const gameId = document.getElementById('game-id').value.trim();
+      if (!name || !gameId) return alert("Nom et ID requis !");
+
+      playerName = name;
+      localStorage.setItem('unomath_name', name);
+
+      socket.emit('join_game', {
+        game_id: gameId,
+        player_name: name
+      });
+    };
+
+    // === ENTRAÎNEMENT ===
+    document.getElementById('start-training').onclick = () => {
+      const name = document.getElementById('training-name').value.trim();
+      if (!name) return alert("Entre ton nom !");
+
+      playerName = name;
+      localStorage.setItem('unomath_name', name);
+
+      window.location.href = `/training?player=${encodeURIComponent(name)}`;
+    };
+
+    // === CHARGER PARTIES ACTIVES ===
+    function loadActiveGames() {
+      socket.emit('get_active_games');
+    }
+
+    socket.on('active_games', (games) => {
+      const container = document.getElementById('active-games');
+      if (games.length === 0) {
+        container.innerHTML = '<p class="text-gray-500">Aucune partie en cours</p>';
+        return;
+      }
+      container.innerHTML = '<p class="font-semibold mb-2">Parties en cours :</p>' +
+        games.map(g => `
+          <div class="bg-gray-100 p-2 rounded mb-1 cursor-pointer hover:bg-gray-200"
+               onclick="document.getElementById('game-id').value='${g.game_id}';">
+            <span class="font-mono text-sm">${g.game_id}</span>
+            <span class="text-xs text-gray-600">(${g.players} joueurs)</span>
+          </div>
+        `).join('');
+    });
+
+    // === REDIRECTION VERS JEU ===
+    socket.on('game_created', (data) => {
+      window.location.href = `/game?game=${data.game_id}&player=${encodeURIComponent(playerName)}`;
+    });
+
+    socket.on('game_joined', (data) => {
+      window.location.href = `/game?game=${data.game_id}&player=${encodeURIComponent(playerName)}`;
+    });
+
+    socket.on('error', (msg) => {
+      alert("Erreur : " + msg);
+    });
+
+    // === CHARGER STATS ===
+    if (playerName) {
+      socket.emit('get_stats', { player_name: playerName });
+    }
+
+    socket.on('player_stats', (stats) => {
+      const display = document.getElementById('stats-display');
+      if (!stats || stats.challenges_solved === 0) {
+        display.innerHTML = '<p class="text-gray-600">Aucun défi résolu pour l’instant</p>';
+        return;
+      }
+      display.innerHTML = `
+        <div class="space-y-2">
+          <p><span class="font-bold">${stats.challenges_solved}</span> défis réussis</p>
+          <p>Score total : <span class="font-bold">${stats.total_score}</span></p>
+          <p>Précision : <span class="font-bold">${stats.accuracy}%</span></p>
+          <p>Meilleure série : <span class="font-bold">${stats.best_streak}</span></p>
+        </div>
+      `;
+    });
+  </script>
+</body>
+</html>
